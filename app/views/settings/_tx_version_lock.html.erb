@@ -1,0 +1,235 @@
+<div class="container">
+  <!-- 상태 설정 그룹 -->
+  <div class="section">
+    <h3 class="title">이슈/상태 설정</h3>
+    <div class="grid">
+
+      <div class="item">
+        <h3>버전 제한 사용여부</h3>
+        <div class="select-wrapper">          
+            <%= check_box_tag('settings[disable]', '1', 
+                Setting[:plugin_redmine_tx_version_lock][:disable] == '1') %>
+            버전 제한 사용 안함
+        </div>
+      </div>
+
+      <div class="item">
+      <h3>예외처리할 제목들</h3>
+      <div class="select-wrapper">
+        <%= text_field_tag('settings_redmine_tx_version_lock_exceptions', 
+            Setting[:plugin_redmine_tx_version_lock][:exceptions], 
+            name: 'settings[exceptions]' ) %> ( , 로 구분 )
+      </div>
+    </div>
+
+      <div class="item">
+        <h3>제한할 일감 유형</h3>
+        <div class="select-wrapper">
+          <%= select_tag('settings_redmine_tx_version_lock_trackers', 
+              options_for_select(Tracker.all.order(:name).map { |t| [ t.name, t.id ] }, 
+              selected: Setting[:plugin_redmine_tx_version_lock][:trackers].to_s.tr('[]" ','').split(',').map {|i| i.to_i}), 
+              name: 'settings[trackers][]', multiple: true ) %>
+        </div>
+      </div>
+      
+      <div class="item">
+        <h3>권한을 가진 사용자</h3>
+        <div class="select-wrapper">
+          <%= select_tag('settings_redmine_tx_version_lock_masters', 
+              options_for_select(User.where("status != 3").order(:lastname, :firstname).map { |t| [ t.name, t.id ] }, 
+              selected: Setting[:plugin_redmine_tx_version_lock][:masters].to_s.tr('[]" ','').split(',').map {|i| i.to_i}), 
+              name: 'settings[masters][]', multiple: true ) %>
+        </div>
+      </div>
+
+      <div class="item">
+        <h3>제한할 버전들</h3>
+        <div class="select-wrapper">
+          <%= select_tag('settings_redmine_tx_version_lock_versions', 
+              options_for_select(Version.all.open.order(:name).map { |t| [ t.name, t.id ] }, 
+              selected: Setting[:plugin_redmine_tx_version_lock][:versions].to_s.tr('[]" ','').split(',').map {|i| i.to_i}), 
+              name: 'settings[versions][]', multiple: true ) %>
+        </div>
+      </div>
+
+
+
+<% if Setting[:plugin_redmine_tx_milestone] then %>
+      <div class="item">
+        <h3>마일스톤 자동잠김 (이 기간 지나면 버전 자동 잠김) </h3>
+        <div class="select-wrapper">
+          <% 
+            milestone_options = (Setting[:plugin_redmine_tx_milestone] || {})
+              .select { |k, v| k.to_s.start_with?('setting_milestone_title_') && v.to_s != '' }
+              .map { |k, v| v }
+            milestone_options.unshift('')
+          %>
+          <%= select_tag('settings_redmine_tx_version_lock_milestone_auto_lock',
+              options_for_select(milestone_options.map { |v| [ v, v ] }, 
+                selected: Setting[:plugin_redmine_tx_version_lock][:milestone_auto_lock]), 
+              name: 'settings[milestone_auto_lock]') %>
+        </div>
+      </div>
+<% end %>
+
+    </div>
+
+    <p>
+  
+    <h3 class="title">슬랙 설정</h3>
+    <div class="grid">
+
+
+      <div class="item">
+        <h3>슬랙 Bot 토큰</h3>
+        <div class="select-wrapper">
+          <%= text_field_tag('settings_redmine_tx_version_lock_slack_token', 
+              Setting[:plugin_redmine_tx_version_lock][:slack_token], 
+              name: 'settings[slack_token]' ) %>
+        </div>
+      </div>
+
+      <div class="item">
+        <h3>슬랙 채널</h3>
+        <div class="select-wrapper">
+          <%= text_field_tag('settings_redmine_tx_version_lock_slack_channel', 
+              Setting[:plugin_redmine_tx_version_lock][:slack_channel], 
+              name: 'settings[slack_channel]' ) %>
+        </div>
+      </div>
+    </div>
+
+    <p>
+
+  
+    <h3 class="title">승인 없이 이관 가능한 이슈 설정</h3>
+
+    <div class="grid">
+      <div class="item">
+        <h3>승인 없이 이관 시 슬랙 메시지 코멘트</h3>
+        <div class="select-wrapper">
+          <%= text_field_tag('settings_redmine_tx_version_lock_slack_comment', 
+              Setting[:plugin_redmine_tx_version_lock][:slack_comment], 
+              name: 'settings[slack_comment]' ) %>
+        </div>
+      </div>
+
+      <div class="item">
+        <h3>승인 없이 이관 허용할 일감의 최대 예상 시간</h3>
+        <div class="select-wrapper">
+          <%= number_field_tag('settings_redmine_tx_version_lock_max_estimated_hours', 
+              Setting[:plugin_redmine_tx_version_lock][:max_estimated_hours], 
+              name: 'settings[max_estimated_hours]', size: 10, min: 0 ) %> ( 시간 단위 )
+        </div>
+      </div>
+
+<% if defined?( TxIssueConditionPatch ) && Setting[:plugin_redmine_tx_milestone] then %>
+        <div class="item">
+          <h3>마일스톤 마감기한 (이 기간 이내에 완료되는 상태 양호한 이슈는 이관 가능)</h3>
+          <div class="select-wrapper">
+            <% 
+              milestone_options = (Setting[:plugin_redmine_tx_milestone] || {})
+                .select { |k, v| k.to_s.start_with?('setting_milestone_title_') && v.to_s != '' }
+                .map { |k, v| v }
+              milestone_options.unshift('')
+            %>
+            <%= select_tag('settings_redmine_tx_version_lock_milestone_deadline',
+                options_for_select(milestone_options.map { |v| [ v, v ] }, 
+                  selected: Setting[:plugin_redmine_tx_version_lock][:milestone_deadline]), 
+                name: 'settings[milestone_deadline]') %>
+          </div>
+        </div>
+<% end %>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.section {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  padding: 20px;
+  margin-bottom: 24px;
+}
+
+.title {
+  color: #2c3e50;
+  font-size: 1.2em;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #eee;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.item h3 {
+  font-weight: 600;
+  color: #555;
+  font-size: 0.9em;
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
+}
+
+.select-wrapper {
+  width: 100%;
+}
+
+.select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background-color: #f8f9fa;
+  min-height: 120px;
+  box-sizing: border-box;
+}
+
+.select:focus {
+  border-color: #3498db;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(52,152,219,0.2);
+}
+
+/* 화면이 넓을 때는 2열 또는 3열로 표시 */
+@media (min-width: 768px) {
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 20px;
+  }
+  
+  .item {
+    min-width: 0;
+  }
+}
+</style>
+
+..
+
+<%= Setting[:plugin_redmine_tx_version_lock] %>
