@@ -6,6 +6,7 @@ module RedmineTxVersionLockHelper
     def self.included(base)
       base.class_eval do
         validate :validate_version_lock_permission
+        before_save :record_version_change_log
       end
     end
 
@@ -136,6 +137,26 @@ module RedmineTxVersionLockHelper
         errors.add(:base, "버전 배정 권한이 없습니다.")
       end
 
+    end
+
+    def record_version_change_log
+      if fixed_version_id_changed?
+        self.fixed_version_changed_on = Time.now
+      end
+    end
+
+    public
+
+    def update_fixed_version_changed_on!
+      # 최신 저널부터 역순으로 탐색
+      last_version_change = journals.reorder(created_on: :desc).joins(:details).where(journal_details: { prop_key: 'fixed_version_id' }).first
+      
+      if last_version_change
+        update_columns(fixed_version_changed_on: last_version_change.created_on)
+      else
+        # 변경 이력이 없으면 이슈 생성일로 설정 (혹은 nil로 둘 수도 있음)
+        update_columns(fixed_version_changed_on: created_on)
+      end
     end
   end
 end
