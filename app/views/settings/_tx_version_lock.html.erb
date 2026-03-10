@@ -1,4 +1,8 @@
 <div class="container">
+  <div class="admin-notice">
+    <span class="admin-notice-icon">&#x1f512;</span>
+    이 설정은 레드마인 관리자만 변경할 수 있습니다.
+  </div>
   <!-- 상태 설정 그룹 -->
   <div class="section">
     <h3 class="title">이슈/상태 설정</h3>
@@ -147,6 +151,21 @@
 </div>
 
 <style>
+.admin-notice {
+  background: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  color: #856404;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.admin-notice-icon {
+  margin-right: 6px;
+}
+
 .container {
   max-width: 1200px;
   margin: 0 auto;
