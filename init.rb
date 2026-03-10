@@ -22,8 +22,5 @@ end
 
 Rails.application.config.after_initialize do
   require_dependency File.expand_path('../lib/redmine_tx_version_lock_helper.rb', __FILE__)
-
-  TxBaseHelper.register_issue_query_columns do
-    column :fixed_version_changed_on, filter: :date_past
-  end
+  require_dependency File.expand_path('../lib/redmine_tx_version_lock/patches/issue_query_patch.rb', __FILE__)
 end

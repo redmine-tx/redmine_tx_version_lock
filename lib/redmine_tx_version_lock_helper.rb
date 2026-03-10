@@ -85,6 +85,15 @@ module RedmineTxVersionLockHelper
       # 새로운 이슈이거나 fixed_version_id가 변경된 경우에만 체크
       return unless check_fixed_version_id_changed?
 
+      # 기존 버전에서 이후 버전으로 연기하는 경우 패스
+      unless new_record?
+        old_vid = fixed_version_id_was.presence || Issue.find_by(id: id)&.fixed_version_id
+        old_version = Version.find_by(id: old_vid) if old_vid
+        if old_version&.effective_date.present? && fixed_version.effective_date >= old_version.effective_date
+          return
+        end
+      end
+
       # 제목에 예외 문자열 포함되어 있으면 패스
       return if exceptions.any? { |exception_str| subject.to_s.include?(exception_str.to_s) }
 
