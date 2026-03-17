@@ -82,11 +82,18 @@ module RedmineTxVersionLockHelper
       # 버전 날자 설정이 안되어있으면 패스
       return unless fixed_version.effective_date.present?
 
-      # 새로운 이슈이거나 fixed_version_id가 변경된 경우에만 체크
-      return unless check_fixed_version_id_changed?
+      # 새로운 이슈이거나 fixed_version_id가 변경된 경우
+      version_changed = check_fixed_version_id_changed?
 
-      # 기존 버전에서 이후 버전으로 연기하는 경우 패스
-      unless new_record?
+      # 트래커가 제한 대상이 아닌 것에서 제한 대상으로 변경된 경우 (트래커 변경 우회 방지)
+      tracker_became_restricted = !new_record? && tracker_id_changed? &&
+                                  !trackers.include?(tracker_id_was.to_i)
+
+      # 둘 다 아니면 패스
+      return unless version_changed || tracker_became_restricted
+
+      # 기존 버전에서 이후 버전으로 연기하는 경우 패스 (버전 변경일 때만)
+      if version_changed && !new_record?
         old_vid = fixed_version_id_was.presence || Issue.find_by(id: id)&.fixed_version_id
         old_version = Version.find_by(id: old_vid) if old_vid
         if old_version&.effective_date.present? && fixed_version.effective_date >= old_version.effective_date
@@ -121,13 +128,21 @@ module RedmineTxVersionLockHelper
           if root? && Setting[:plugin_redmine_tx_version_lock]['slack_channel'].present? then
             # 슬랙 통지
             url = "#{Setting.protocol}://#{Setting.host_name}/issues/#{self.id}"
+            if tracker_became_restricted
+              slack_text = "*유형 변경 알림:* <#{url}|##{self.id} #{self.subject}> #{Setting[:plugin_redmine_tx_version_lock]['slack_comment'].to_s}\n" \
+                "*목표버전:* #{fixed_version.name}\n" \
+                "*변경 유형:* #{Tracker.find_by(id: tracker_id_was)&.name} → #{tracker.name}\n" \
+                "*변경자:* #{User.current.name}\n" \
+                "*예상시간:* #{self.total_estimated_hours.to_i}시간"
+            else
+              slack_text = "*이슈 이관 알림:* <#{url}|##{self.id} #{self.subject}> #{Setting[:plugin_redmine_tx_version_lock]['slack_comment'].to_s}\n" \
+                "*목표버전:* #{fixed_version.name}\n" \
+                "*이관자:* #{User.current.name}\n" \
+                "*완료일:* #{self.due_date}\n" \
+                "*예상시간:* #{self.total_estimated_hours.to_i}시간"
+            end
             send_slack_message_with_token(
-              Setting[:plugin_redmine_tx_version_lock]['slack_channel'], 
-              "*이슈 이관 알림:* <#{url}|##{self.id} #{self.subject}> #{Setting[:plugin_redmine_tx_version_lock]['slack_comment'].to_s}\n" \
-              "*목표버전:* #{fixed_version.name}\n" \
-              "*이관자:* #{User.current.name}\n" \
-              "*완료일:* #{self.due_date}\n" \
-              "*예상시간:* #{self.total_estimated_hours.to_i}시간"
+              Setting[:plugin_redmine_tx_version_lock]['slack_channel'], slack_text
             )
           end
 
@@ -140,7 +155,11 @@ module RedmineTxVersionLockHelper
       begin
         tracker_name = tracker.name
         version_name = fixed_version ? fixed_version.name : "알 수 없음"
-        errors.add(:base, "#{tracker_name} 유형을 #{version_name} 버전에 배정할 권한이 없습니다.")
+        if tracker_became_restricted
+          errors.add(:base, "#{version_name} 버전에 배정된 이슈의 유형을 #{tracker_name}(으)로 변경할 권한이 없습니다.")
+        else
+          errors.add(:base, "#{tracker_name} 유형을 #{version_name} 버전에 배정할 권한이 없습니다.")
+        end
       rescue => e
         Rails.logger.error "Version lock validation error: #{e.message}"
         errors.add(:base, "버전 배정 권한이 없습니다.")
